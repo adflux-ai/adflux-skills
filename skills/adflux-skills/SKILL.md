@@ -1,6 +1,6 @@
 ---
 name: adflux-skills
-description: 通过 adflux 开放 API 生成图片和视频（文生图、参考图生视频、首尾帧生视频、视频编辑、视频延长），查询可用模型、生成记录与素材、积分预估与任务结果。当用户要求生成图片、生成视频、编辑已有视频、延长已有视频、查看可用模型、查询生成任务状态，或列出历史生成记录 / 已有素材以便复用时使用本技能。
+description: 通过 adflux 开放 API 生成图片和视频（文生图、参考图生视频、首尾帧生视频、视频编辑、视频延长、视频拼接），查询可用模型、生成记录与素材、积分预估与任务结果。当用户要求生成图片、生成视频、编辑已有视频、延长已有视频、拼接多段视频、查看可用模型、查询生成任务状态，或列出历史生成记录 / 已有素材以便复用时使用本技能。
 user-invocable: true
 ---
 
@@ -12,6 +12,7 @@ user-invocable: true
 
 - 用户要生成图片（文生图、参考图、多图、指定尺寸/画质）
 - 用户要生成视频（文生视频、参考图生视频、首尾帧、视频编辑、视频延长）
+- 用户要把多段视频拼接成一条（免费，不扣积分）
 - 用户要查看当前可用模型及其参数能力
 - 用户要查询某次生成任务的进度或结果
 - 用户要查看历史生成记录、列出已生成的图片 / 视频，或复用某个素材继续创作
@@ -56,6 +57,7 @@ user-invocable: true
 | POST | `/image/generate` | 提交图片任务，返回 `taskNo` |
 | POST | `/video/estimate` | 视频积分预估，不冻结 |
 | POST | `/video/generate` | 提交视频任务，返回 `taskNo` |
+| POST | `/video/compose` | 提交视频拼接任务，返回 `taskNo`（免费） |
 | GET | `/task/detail?taskNo=` | 任务详情与结果 URL |
 | GET | `/task/page` | 按日期分页查询生成记录（仅本 Key 员工、`source=open-api`） |
 | GET | `/model/simple-list?type=` | 可用模型列表（`image` / `video` / `video_enhance`） |
@@ -147,6 +149,18 @@ user-invocable: true
 5. 轮询并落盘：`python scripts/task_detail.py --task-no <taskNo> --watch --download ./adflux_results/<taskNo>`
    - 产物会转存到平台自有存储并写入员工素材库，`resultUrl` 为自有存储签名地址（约 1 小时有效）；落盘后给本地路径
 
+### 视频拼接
+
+把 2~5 段当前员工名下的视频按顺序拼成一条，免费，不冻结积分；只接受素材 `id`，不接受公网 URL。
+
+1. 准备片段素材：新文件 `python scripts/upload.py --file ./clip1.mp4`；复用已有视频（含历史产物）用 `python scripts/list_materials.py --media-type VIDEO` 取 `id`
+2. 提交：`python scripts/compose_video.py --segment <ID1>:0:3 --segment <ID2>:0:2`
+   - 每段格式为 `素材ID:裁剪开始秒:裁剪结束秒`，按 `--segment` 顺序拼接，2~5 段
+   - 裁剪结束不能超过素材时长；总时长上限 600 秒，单个素材上限 200MB
+   - 素材分辨率不一致时必须加 `--normalize`（统一分辨率 / 帧率 / 音轨后重编码）；同规格素材默认 stream copy，最快
+3. 轮询并落盘：`python scripts/task_detail.py --task-no <taskNo> --watch --download ./adflux_results/<taskNo>`
+   - 产物会写入员工素材库（`source=TASK_OUTPUT`），`list_materials.py` 可查到并继续复用
+
 ### 查询记录与复用素材
 
 用户要「看看之前生成了什么 / 找一条原片继续编辑 / 复用已有素材」时：
@@ -208,6 +222,7 @@ user-invocable: true
 | `scripts/generate_image.py` | 图片预估 / 提交（`--estimate` 只预估） |
 | `scripts/generate_video.py` | 视频预估 / 提交（`--estimate` 只预估；`--video-task-type` 支持 reference / edit / extend） |
 | `scripts/generate_enhance.py` | 视频画质提升预估 / 提交（`--estimate` 只预估；输入用 `--video-material-id` 或 `--video-url`） |
+| `scripts/compose_video.py` | 视频拼接（免费）：`--segment ID:START:END` 传 2~5 段，`--normalize` 统一规格 |
 | `scripts/task_detail.py` | 任务详情，`--watch` 自动轮询，`--download DIR` 下载结果到本地 |
 | `scripts/list_tasks.py` | 分页查询生成记录（按日期 / 状态 / 业务类型 / taskNo） |
 | `scripts/list_materials.py` | 分页查询素材（默认 `TASK_OUTPUT`，可按类型 / taskNo / 时间） |
@@ -228,7 +243,7 @@ user-invocable: true
 | 幂等 | 生成接口不做幂等，重复调用会重复冻结积分 |
 | 等待 | `--watch` 默认最多等 600 秒；超时只表示本次等待结束，任务仍在执行，继续用同一 `taskNo` 查询，不要重新提交 |
 | 结果 URL | 开放 API 产物会异步转存到平台自有存储，`task_detail.py` / `list_tasks.py` / `list_materials.py` 返回的地址都是自有存储签名地址（约 1 小时有效）；**文件本身长期保存在平台**，过期重新查询即可，不要缓存。上传素材的 `url` 同样是 1 小时预览地址，素材 `id` 长期有效 |
-| 并发 | 图片生成与其他业务共享并发额度，拿不到许可会以 `CONCURRENCY_TIMEOUT` 失败并退费 |
+| 并发 | 图片生成与其他业务共享并发额度，拿不到许可会以 `CONCURRENCY_TIMEOUT` 失败并退费；视频拼接与站内共用 2 个许可，排队超时任务会 FAILED（拼接繁忙） |
 | 限流 | 没有 Key 级限流，也不提供开放配额承诺；不要依赖其他通道的限流值 |
 | 素材 | 站内已有素材（历史产物 / 已上传）优先用 `list_materials.py` 查 `id` 复用，不要要求重新上传；参考视频 / 音频必须来自当前员工名下素材，参考图可临时传公网 URL；上传返回的 `id` 长期有效，`url` 只是 1 小时预览地址；内网、回环、链路本地地址会被拒绝 |
 | 素材归属 | 素材 ID 按 Key 绑定员工隔离，只能引用该员工名下素材（上传或历史产物） |

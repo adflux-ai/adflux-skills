@@ -11,9 +11,9 @@
 
 ## ✨ 简介
 
-**adflux-skills** 是一个面向 AI Agent 的技能包，通过 adflux 开放 API 提供 **AI 生图**、**AI 生视频**、**视频画质提升** 能力。Agent 可以按用户的自然语言需求选择模型、上传本地参考素材、提交生成任务、轮询进度，并把最终的图片 / 视频下载到本地。
+**adflux-skills** 是一个面向 AI Agent 的技能包，通过 adflux 开放 API 提供 **AI 生图**、**AI 生视频**、**视频画质提升**、**视频拼接** 能力。Agent 可以按用户的自然语言需求选择模型、上传本地参考素材、提交生成任务、轮询进度，并把最终的图片 / 视频下载到本地。
 
-视频侧支持 **视频编辑** 与 **视频延长**：用 `--video-task-type edit|extend` 提交，需模型 `capabilities.videoTaskTypes` 声明该类型，原片先 `upload.py` 上传。已有视频还可以做 **画质提升**：用 `generate_enhance.py` 选择 720p / 1080p / 2k / 4k 输出档位。
+视频侧支持 **视频编辑** 与 **视频延长**：用 `--video-task-type edit|extend` 提交，需模型 `capabilities.videoTaskTypes` 声明该类型，原片先 `upload.py` 上传。已有视频还可以做 **画质提升**：用 `generate_enhance.py` 选择 720p / 1080p / 2k / 4k 输出档位；多段视频可用 `compose_video.py` **拼接**成一条（2~5 段，免费）。
 
 生成产物会异步转存到平台自有存储；可用 `list_tasks.py` 按日期查看生成记录，用 `list_materials.py` 查看已有素材并复用素材 `id` 继续创作。
 
@@ -23,7 +23,7 @@
 
 | 技能 | 描述 | 主要脚本 |
 |------|------|----------|
-| **adflux-skills** | adflux 生图 / 生视频 / 画质提升技能 — 查询模型、积分预估、提交任务、轮询进度、下载结果，查询历史记录与素材 | `generate_image.py` `generate_video.py` `generate_enhance.py` `task_detail.py` `list_tasks.py` `list_materials.py` |
+| **adflux-skills** | adflux 生图 / 生视频 / 画质提升 / 视频拼接技能 — 查询模型、积分预估、提交任务、轮询进度、下载结果，查询历史记录与素材 | `generate_image.py` `generate_video.py` `generate_enhance.py` `compose_video.py` `task_detail.py` `list_tasks.py` `list_materials.py` |
 
 ## 📥 快速安装
 
@@ -160,6 +160,19 @@ python3 skills/adflux-skills/scripts/generate_enhance.py --video-material-id <ID
 
 `--resolution` 支持 720p / 1080p / 2k / 4k；`--variant` 默认 LITE；`--bitrate-level` 支持 low / medium / high（默认 medium）。
 
+### 视频拼接
+
+```bash
+# 只接受素材 ID：新文件先 upload.py 上传，历史产物用 list_materials.py 查
+python3 skills/adflux-skills/scripts/compose_video.py \
+  --segment <ID1>:0:3 --segment <ID2>:0:2 --normalize
+```
+
+- `--segment 素材ID:裁剪开始:裁剪结束`，按传入顺序拼接，2~5 段；裁剪结束不能超过素材时长
+- 总时长上限 600 秒，单个素材上限 200MB
+- 素材分辨率不一致时必须加 `--normalize`；同规格素材默认 stream copy，最快
+- 免费，不冻结积分；产物写入员工素材库（`source=TASK_OUTPUT`），可用 `list_materials.py` 查回复用
+
 ### 轮询并下载
 
 ```bash
@@ -203,6 +216,7 @@ adflux-skills/
             ├── generate_image.py   # 图片预估 / 提交
             ├── generate_video.py   # 视频预估 / 提交
             ├── generate_enhance.py # 视频画质提升预估 / 提交
+            ├── compose_video.py    # 视频拼接（免费）
             ├── task_detail.py      # 查询 / 轮询 / 下载
             ├── list_tasks.py       # 分页查询生成记录
             ├── list_materials.py   # 分页查询素材（复用时取素材 ID）
@@ -229,6 +243,7 @@ Authorization: Bearer <ADFLUX_API_KEY>
 | `POST` | `/video/generate` | 提交视频生成任务 |
 | `POST` | `/video/enhance/estimate` | 视频画质提升积分预估（不冻结） |
 | `POST` | `/video/enhance/generate` | 提交视频画质提升任务 |
+| `POST` | `/video/compose` | 提交视频拼接任务（免费） |
 | `GET` | `/task/detail?taskNo=` | 查询任务详情与结果 |
 | `GET` | `/task/page` | 分页查询生成记录（仅本 Key 员工、`source=open-api`，时间跨度 ≤31 天） |
 | `GET` | `/model/simple-list?type=` | 可用模型列表 |
