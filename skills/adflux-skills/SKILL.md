@@ -1,6 +1,6 @@
 ---
 name: adflux-skills
-description: 通过 adflux 开放 API 生成图片和视频（文生图、参考图生视频、首尾帧生视频、视频编辑、视频延长、视频拼接），查询可用模型、生成记录与素材、积分预估与任务结果。当用户要求生成图片、生成视频、编辑已有视频、延长已有视频、拼接多段视频、查看可用模型、查询生成任务状态，或列出历史生成记录 / 已有素材以便复用时使用本技能。
+description: 通过 adflux 开放 API 生成图片和视频（文生图、参考图生视频、首尾帧生视频、视频编辑、视频延长、视频拼接、爆款复刻），查询可用模型、生成记录与素材、积分预估与任务结果。当用户要求生成图片、生成视频、编辑已有视频、延长已有视频、拼接多段视频、复刻爆款视频、查看可用模型、查询生成任务状态，或列出历史生成记录 / 已有素材以便复用时使用本技能。
 user-invocable: true
 ---
 
@@ -13,6 +13,7 @@ user-invocable: true
 - 用户要生成图片（文生图、参考图、多图、指定尺寸/画质）
 - 用户要生成视频（文生视频、参考图生视频、首尾帧、视频编辑、视频延长）
 - 用户要把多段视频拼接成一条（免费，不扣积分）
+- 用户要给一个爆款参考视频做复刻（换产品、保留原片节奏，生成父任务 + 逐段子任务）
 - 用户要查看当前可用模型及其参数能力
 - 用户要查询某次生成任务的进度或结果
 - 用户要查看历史生成记录、列出已生成的图片 / 视频，或复用某个素材继续创作
@@ -45,7 +46,7 @@ user-invocable: true
 1. **保留用户提示词**：除非用户明确要求改写或翻译，不要重写 prompt。
 2. **不要脑补参数**：用户没指定的比例、分辨率、画质、数量一律不传，交给服务端默认值；不要把示例里的值当成建议值。
 3. **不支持的能力要停下**：内部字段（站内素材库 ID 等）首期不支持，遇到时明确说明并给替代方案，禁止静默丢弃或映射到别的字段。参考视频/音频可以传，本地文件先 `upload.py` 上传，站内已有素材先 `list_materials.py` 查 `id`，生成时统一用素材 `id` 引用。
-4. **不要自动重试提交**：生成接口无幂等，重复调用会重复冻结积分；只有在没有拿到 `taskNo` 时才重新提交。轮询超时、任务 `FAILED` 或连接中断都算「已拿到 `taskNo`」，不得重新提交。
+4. **不要自动重试提交**：除爆款复刻外，生成接口无幂等，重复调用会重复冻结积分；只有在没有拿到 `taskNo` 时才重新提交。爆款复刻按 `clientRequestId` 做 30 分钟幂等，重试时必须复用同一个值（脚本自动生成的会随结果返回，记住后原样传 `--client-request-id`）。轮询超时、任务 `FAILED` 或连接中断都算「已拿到 `taskNo`」，不得重新提交。
 5. **失败不要伪造结果**：任务 `FAILED` / `CANCELLED` 时如实汇报 `errorMessage`，不要用旧结果或占位图代替。
 6. **超时不等于失败**：`--watch` 超时只表示本次等待结束，任务仍在执行；用同一 `taskNo` 继续查询，必要时加大 `--max-wait`。不要结束任务，也不要让用户重述需求。
 
@@ -58,6 +59,10 @@ user-invocable: true
 | POST | `/video/estimate` | 视频积分预估，不冻结 |
 | POST | `/video/generate` | 提交视频任务，返回 `taskNo` |
 | POST | `/video/compose` | 提交视频拼接任务，返回 `taskNo`（免费） |
+| POST | `/video/replica/estimate` | 爆款复刻预估（段数 + 积分），不冻结 |
+| POST | `/video/replica/generate` | 提交爆款复刻，返回父任务 `taskNo`（按 `clientRequestId` 幂等） |
+| GET | `/video/replica/detail?taskNo=` | 爆款复刻父任务详情（含每条子任务） |
+| GET | `/video/replica/page` | 爆款复刻父任务分页 |
 | GET | `/task/detail?taskNo=` | 任务详情与结果 URL |
 | GET | `/task/page` | 按日期分页查询生成记录（仅本 Key 员工、`source=open-api`） |
 | GET | `/model/simple-list?type=` | 可用模型列表（`image` / `video` / `video_enhance`） |
@@ -161,6 +166,24 @@ user-invocable: true
 3. 轮询并落盘：`python scripts/task_detail.py --task-no <taskNo> --watch --download ./adflux_results/<taskNo>`
    - 产物会写入员工素材库（`source=TASK_OUTPUT`），`list_materials.py` 可查到并继续复用
 
+### 爆款复刻
+
+输入 1 个爆款参考视频 + 可选产品图 + 可选诉求，平台的多模态模型按原片拆成分镜后逐段生成，得到一条复刻视频。文本（拆镜）模型由服务端配置，不要传。
+
+1. 源视频先上传：`python scripts/upload.py --file ./source.mp4` 拿 `id`；产品图同样上传，或从 `list_materials.py` 复用已有素材 `id`
+2. 选视频模型：`python scripts/list_models.py --type video`
+3. 预估：`python scripts/replica.py --source-video-id <ID> --model <modelCode> --resolution 720p --estimate`
+   - 看 `segmentCount` 与 `totalEstimatedCredits`；产品图数量不要超过 `capabilities.maxImageCount`
+   - `--target-duration` 不填默认取源视频时长；显式指定为 1~60 秒，段数最多 10，超出会 400
+4. 提交：`python scripts/replica.py --source-video-id <ID> --model <modelCode> --resolution 720p --prompt "..."`
+   - 换产品：`--product-image-id <ID>`（可重复）；比例 / 单段档位 / 音频 / 水印按需加 `--aspect-ratio` / `--duration` / `--no-audio` / `--watermark`
+   - `clientRequestId` 省略时脚本自动生成并随结果返回；重试必须原样传 `--client-request-id <值>`，否则会重复扣费
+5. 轮询父任务：`python scripts/replica.py --detail --task-no <taskNo> --watch --download ./adflux_results/<taskNo>`
+   - 父任务终态为 `SUCCESS` / `PARTIAL_SUCCESS` / `FAILED`；部分成功看 `successCount` / `failedCount`，整体失败看 `failReason`
+   - `items[]` 按下标对齐；父任务终态瞬间 `videoUrl` 可能为空（产物仍在异步转存），过一会儿再查一次；`--download` 只下载已就绪的条目
+   - 需要单条任务的完整结果时，用 `items[].childTaskNo` 调 `task_detail.py`
+6. 查父任务列表：`python scripts/replica.py --page --status SUCCESS --start 2026-11-01`
+
 ### 查询记录与复用素材
 
 用户要「看看之前生成了什么 / 找一条原片继续编辑 / 复用已有素材」时：
@@ -223,6 +246,7 @@ user-invocable: true
 | `scripts/generate_video.py` | 视频预估 / 提交（`--estimate` 只预估；`--video-task-type` 支持 reference / edit / extend） |
 | `scripts/generate_enhance.py` | 视频画质提升预估 / 提交（`--estimate` 只预估；输入用 `--video-material-id` 或 `--video-url`） |
 | `scripts/compose_video.py` | 视频拼接（免费）：`--segment ID:START:END` 传 2~5 段，`--normalize` 统一规格 |
+| `scripts/replica.py` | 爆款复刻：预估 / 提交（`--client-request-id` 幂等）/ 父任务详情（`--detail --watch --download`）/ 分页（`--page`） |
 | `scripts/task_detail.py` | 任务详情，`--watch` 自动轮询，`--download DIR` 下载结果到本地 |
 | `scripts/list_tasks.py` | 分页查询生成记录（按日期 / 状态 / 业务类型 / taskNo） |
 | `scripts/list_materials.py` | 分页查询素材（默认 `TASK_OUTPUT`，可按类型 / taskNo / 时间） |
@@ -240,11 +264,11 @@ user-invocable: true
 
 | 项 | 说明 |
 |---|---|
-| 幂等 | 生成接口不做幂等，重复调用会重复冻结积分 |
+| 幂等 | 除爆款复刻外，生成接口不做幂等，重复调用会重复冻结积分；爆款复刻按 `clientRequestId` 做 30 分钟幂等，重试需复用同一值 |
 | 等待 | `--watch` 默认最多等 600 秒；超时只表示本次等待结束，任务仍在执行，继续用同一 `taskNo` 查询，不要重新提交 |
 | 结果 URL | 开放 API 产物会异步转存到平台自有存储，`task_detail.py` / `list_tasks.py` / `list_materials.py` 返回的地址都是自有存储签名地址（约 1 小时有效）；**文件本身长期保存在平台**，过期重新查询即可，不要缓存。上传素材的 `url` 同样是 1 小时预览地址，素材 `id` 长期有效 |
 | 并发 | 图片生成与其他业务共享并发额度，拿不到许可会以 `CONCURRENCY_TIMEOUT` 失败并退费；视频拼接与站内共用 2 个许可，排队超时任务会 FAILED（拼接繁忙） |
-| 限流 | 没有 Key 级限流，也不提供开放配额承诺；不要依赖其他通道的限流值 |
+| 限流 | 没有 Key 级限流，也不提供开放配额承诺；不要依赖其他通道的限流值。爆款复刻例外：每员工同时运行父任务最多 2 个，超限返回 HTTP 429（脚本退出码 2） |
 | 素材 | 站内已有素材（历史产物 / 已上传）优先用 `list_materials.py` 查 `id` 复用，不要要求重新上传；参考视频 / 音频必须来自当前员工名下素材，参考图可临时传公网 URL；上传返回的 `id` 长期有效，`url` 只是 1 小时预览地址；内网、回环、链路本地地址会被拒绝 |
 | 素材归属 | 素材 ID 按 Key 绑定员工隔离，只能引用该员工名下素材（上传或历史产物） |
 | 内部字段 | 仅支持本文列出的开放字段；站内素材库 ID 等内部字段传了会 400；`reference*MaterialIds` / `firstFrameMaterialId` / `lastFrameMaterialId` 是上传素材 ID，支持 |
@@ -258,6 +282,7 @@ user-invocable: true
 - `1040004002`：积分不足 → 提示充值或换绑定员工
 - `400`：参数不合法（空提示词、`generateType` 与素材不匹配、内网 URL）→ 修正参数后重试
 - `1040008000`：任务不存在 → 确认 `taskNo` 与 Key 属于同一员工
+- `1040024005` / HTTP 429：爆款复刻繁忙（同时运行父任务 ≥2 或 QPS 超限）→ 稍后重试，不要换 `clientRequestId` 重复提交
 
 ## 安装与更新
 

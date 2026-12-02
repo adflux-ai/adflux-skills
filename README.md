@@ -11,9 +11,9 @@
 
 ## ✨ 简介
 
-**adflux-skills** 是一个面向 AI Agent 的技能包，通过 adflux 开放 API 提供 **AI 生图**、**AI 生视频**、**视频画质提升**、**视频拼接** 能力。Agent 可以按用户的自然语言需求选择模型、上传本地参考素材、提交生成任务、轮询进度，并把最终的图片 / 视频下载到本地。
+**adflux-skills** 是一个面向 AI Agent 的技能包，通过 adflux 开放 API 提供 **AI 生图**、**AI 生视频**、**视频画质提升**、**视频拼接**、**爆款复刻** 能力。Agent 可以按用户的自然语言需求选择模型、上传本地参考素材、提交生成任务、轮询进度，并把最终的图片 / 视频下载到本地。
 
-视频侧支持 **视频编辑** 与 **视频延长**：用 `--video-task-type edit|extend` 提交，需模型 `capabilities.videoTaskTypes` 声明该类型，原片先 `upload.py` 上传。已有视频还可以做 **画质提升**：用 `generate_enhance.py` 选择 720p / 1080p / 2k / 4k 输出档位；多段视频可用 `compose_video.py` **拼接**成一条（2~5 段，免费）。
+视频侧支持 **视频编辑** 与 **视频延长**：用 `--video-task-type edit|extend` 提交，需模型 `capabilities.videoTaskTypes` 声明该类型，原片先 `upload.py` 上传。已有视频还可以做 **画质提升**：用 `generate_enhance.py` 选择 720p / 1080p / 2k / 4k 输出档位；多段视频可用 `compose_video.py` **拼接**成一条（2~5 段，免费）。**爆款复刻** 用 `replica.py` 提交：输入 1 个参考视频 + 可选产品图，平台按原片拆分镜后逐段生成，按 `clientRequestId` 做幂等。
 
 生成产物会异步转存到平台自有存储；可用 `list_tasks.py` 按日期查看生成记录，用 `list_materials.py` 查看已有素材并复用素材 `id` 继续创作。
 
@@ -23,7 +23,7 @@
 
 | 技能 | 描述 | 主要脚本 |
 |------|------|----------|
-| **adflux-skills** | adflux 生图 / 生视频 / 画质提升 / 视频拼接技能 — 查询模型、积分预估、提交任务、轮询进度、下载结果，查询历史记录与素材 | `generate_image.py` `generate_video.py` `generate_enhance.py` `compose_video.py` `task_detail.py` `list_tasks.py` `list_materials.py` |
+| **adflux-skills** | adflux 生图 / 生视频 / 画质提升 / 视频拼接 / 爆款复刻技能 — 查询模型、积分预估、提交任务、轮询进度、下载结果，查询历史记录与素材 | `generate_image.py` `generate_video.py` `generate_enhance.py` `compose_video.py` `replica.py` `task_detail.py` `list_tasks.py` `list_materials.py` |
 
 ## 📥 快速安装
 
@@ -173,6 +173,34 @@ python3 skills/adflux-skills/scripts/compose_video.py \
 - 素材分辨率不一致时必须加 `--normalize`；同规格素材默认 stream copy，最快
 - 免费，不冻结积分；产物写入员工素材库（`source=TASK_OUTPUT`），可用 `list_materials.py` 查回复用
 
+### 爆款复刻
+
+```bash
+# 1) 源视频与产品图先上传（或 list_materials.py 复用已有素材 id）
+python3 skills/adflux-skills/scripts/upload.py --file ./source.mp4
+
+# 2) 预估段数与积分（不冻结）
+python3 skills/adflux-skills/scripts/replica.py --source-video-id <源视频ID> \
+  --model <modelCode> --resolution 720p --target-duration 15 --estimate
+
+# 3) 提交（clientRequestId 省略时自动生成并随结果返回；重试必须复用）
+python3 skills/adflux-skills/scripts/replica.py --source-video-id <源视频ID> \
+  --product-image-id <产品图ID> --model <modelCode> --resolution 720p \
+  --prompt "把原片里的产品换成我的产品，保留原片节奏"
+
+# 4) 轮询父任务并下载已就绪的条目
+python3 skills/adflux-skills/scripts/replica.py --detail --task-no <父任务taskNo> \
+  --watch --download ./adflux_results/<taskNo>
+
+# 5) 父任务分页
+python3 skills/adflux-skills/scripts/replica.py --page --status SUCCESS --start 2026-11-01
+```
+
+- 文本（拆分镜）模型由服务端配置，无需传；`--target-duration` 1~60 秒，开放侧最多 10 段
+- 父任务状态：`SUCCESS` / `PARTIAL_SUCCESS` / `FAILED`；部分成功只结算成功条目
+- 产物转存是异步的，终态瞬间 `videoUrl` 可能为空，过一会儿重新 `--detail` 即可，不要重新提交
+- 每员工同时运行父任务最多 2 个，超限返回 HTTP 429；30 分钟内重复提交同一 `clientRequestId` 返回原父任务
+
 ### 轮询并下载
 
 ```bash
@@ -217,6 +245,7 @@ adflux-skills/
             ├── generate_video.py   # 视频预估 / 提交
             ├── generate_enhance.py # 视频画质提升预估 / 提交
             ├── compose_video.py    # 视频拼接（免费）
+            ├── replica.py          # 爆款复刻（预估 / 提交 / 父任务详情与分页）
             ├── task_detail.py      # 查询 / 轮询 / 下载
             ├── list_tasks.py       # 分页查询生成记录
             ├── list_materials.py   # 分页查询素材（复用时取素材 ID）
@@ -244,6 +273,10 @@ Authorization: Bearer <ADFLUX_API_KEY>
 | `POST` | `/video/enhance/estimate` | 视频画质提升积分预估（不冻结） |
 | `POST` | `/video/enhance/generate` | 提交视频画质提升任务 |
 | `POST` | `/video/compose` | 提交视频拼接任务（免费） |
+| `POST` | `/video/replica/estimate` | 爆款复刻费用与段数预估（不冻结） |
+| `POST` | `/video/replica/generate` | 提交爆款复刻任务（按 `clientRequestId` 幂等） |
+| `GET` | `/video/replica/detail?taskNo=` | 爆款复刻父任务详情（含子任务） |
+| `GET` | `/video/replica/page` | 爆款复刻父任务分页 |
 | `GET` | `/task/detail?taskNo=` | 查询任务详情与结果 |
 | `GET` | `/task/page` | 分页查询生成记录（仅本 Key 员工、`source=open-api`，时间跨度 ≤31 天） |
 | `GET` | `/model/simple-list?type=` | 可用模型列表 |
@@ -279,7 +312,7 @@ Authorization: Bearer <ADFLUX_API_KEY>
 
 ## ⚠️ 使用限制
 
-- **无幂等**：重复提交会重复冻结积分，重试前先确认上次是否已返回 `taskNo`
+- **无幂等（爆款复刻除外）**：重复提交会重复冻结积分，重试前先确认上次是否已返回 `taskNo`；爆款复刻按 `clientRequestId` 做 30 分钟幂等，重试时复用同一值（脚本自动生成的会随结果返回）
 - **结果 URL 约 1 小时有效**（自有存储签名，文件本身长期保存）：用 `task_detail.py --download` 落盘，或过期后重新查询
 - **并发共享**：图片生成与其他业务共用并发额度，高峰可能 `CONCURRENCY_TIMEOUT` 后自动退费
 - **字段范围**：仅支持本文档列出的开放字段；上传素材 ID（`reference*MaterialIds` / `firstFrameMaterialId` / `lastFrameMaterialId`）支持，其他内部字段传了会被拒绝或覆盖
