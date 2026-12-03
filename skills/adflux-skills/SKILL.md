@@ -64,7 +64,7 @@ user-invocable: true
 | GET | `/video/replica/detail?taskNo=` | 爆款复刻父任务详情（含每条子任务） |
 | GET | `/video/replica/page` | 爆款复刻父任务分页 |
 | GET | `/task/detail?taskNo=` | 任务详情与结果 URL |
-| GET | `/task/page` | 按日期分页查询生成记录（仅本 Key 员工、`source=open-api`） |
+| GET | `/task/page` | 按日期分页查询生成记录（仅本 Key 员工、`source=open-api`；`businessType=vision` 时含复刻拆镜文本任务） |
 | GET | `/model/simple-list?type=` | 可用模型列表（`image` / `video` / `video_enhance`） |
 | POST | `/material/upload` | 上传本地素材（multipart） |
 | GET | `/material/page` | 分页查询素材，默认只返回开放任务产物 |

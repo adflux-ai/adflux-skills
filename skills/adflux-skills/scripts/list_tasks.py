@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""分页查询开放 API 生成记录（仅本 Key 绑定员工、source=open-api）。"""
+"""分页查询开放 API 生成记录（仅本 Key 绑定员工；businessType=vision 时含复刻拆镜文本任务）。"""
 
 import argparse
 import urllib.parse
@@ -7,7 +7,7 @@ import urllib.parse
 import _client as client
 
 STATUSES = ["PENDING", "QUEUED", "RUNNING", "SUCCESS", "FAILED", "CANCELLED"]
-BUSINESS_TYPES = ["image", "video", "video_enhance"]
+BUSINESS_TYPES = ["image", "video", "video_enhance", "video_compose", "vision"]
 
 
 def normalize_time(value, end=False):
