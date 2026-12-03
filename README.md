@@ -278,7 +278,7 @@ Authorization: Bearer <ADFLUX_API_KEY>
 | `GET` | `/video/replica/detail?taskNo=` | 爆款复刻父任务详情（含子任务） |
 | `GET` | `/video/replica/page` | 爆款复刻父任务分页 |
 | `GET` | `/task/detail?taskNo=` | 查询任务详情与结果 |
-| `GET` | `/task/page` | 分页查询生成记录（仅本 Key 员工、`source=open-api`；`businessType=vision` 时含复刻拆镜文本任务，时间跨度 ≤31 天） |
+| `GET` | `/task/page` | 分页查询生成记录（仅本 Key 员工；默认 `source=open-api` + 开放复刻拆镜文本任务，时间跨度 ≤31 天） |
 | `GET` | `/model/simple-list?type=` | 可用模型列表 |
 | `POST` | `/material/upload` | 上传图片 / 视频 / 音频素材 |
 | `GET` | `/material/page` | 分页查询素材（默认只返回开放任务产物 `source=TASK_OUTPUT`） |
