@@ -112,11 +112,11 @@ def main():
     parser.add_argument("--reference-image-id", action="append", type=int, metavar="ID",
                         help="参考图素材 ID（upload.py 或 list_materials.py 返回的 id），可重复")
     parser.add_argument("--reference-video", action="append", metavar="URL",
-                        help="参考视频 URL（必须是当前员工名下素材地址，可先 upload.py 上传），可重复")
+                        help="参考视频 URL（必须是当前成员名下素材地址，可先 upload.py 上传），可重复")
     parser.add_argument("--reference-video-id", action="append", type=int, metavar="ID",
                         help="参考视频素材 ID（upload.py 或 list_materials.py 返回的 id），可重复；编辑 / 延长时第一个为原片")
     parser.add_argument("--reference-audio", action="append", metavar="URL",
-                        help="参考音频 URL（必须是当前员工名下素材地址，可先 upload.py 上传），可重复")
+                        help="参考音频 URL（必须是当前成员名下素材地址，可先 upload.py 上传），可重复")
     parser.add_argument("--reference-audio-id", action="append", type=int, metavar="ID",
                         help="参考音频素材 ID（upload.py 或 list_materials.py 返回的 id），可重复")
     parser.add_argument("--first-frame-url", help="首帧图片 URL")

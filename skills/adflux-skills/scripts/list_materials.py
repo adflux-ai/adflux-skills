@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""分页查询当前员工素材；默认只返回开放任务产物（source=TASK_OUTPUT）。"""
+"""分页查询当前成员素材；默认只返回开放任务产物（source=TASK_OUTPUT）。"""
 
 import argparse
 import urllib.parse

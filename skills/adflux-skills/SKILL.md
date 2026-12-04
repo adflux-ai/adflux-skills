@@ -25,7 +25,7 @@ user-invocable: true
 | 项 | 要求 |
 |---|---|
 | Python | 3.8+，只用标准库，不需要 `pip install` |
-| `ADFLUX_API_KEY` | 必填，形如 `adfk_xxx`，由平台 Key 管理页创建，绑定员工计费 |
+| `ADFLUX_API_KEY` | 必填，形如 `adfk_xxx`，由平台 Key 管理页创建，绑定成员计费 |
 | `ADFLUX_BASE_URL` | 可选，普通用户无需配置；仅私有化部署时覆盖，可只填域名 |
 | 安全 | Key 只从环境变量读取；禁止把 Key 写进文件、命令行参数或对话输出 |
 
@@ -37,7 +37,7 @@ user-invocable: true
 2. 检测 Python：依次尝试 `python`、`py -3`、`python3`，静默选第一个可用且版本 ≥ 3.8 的解释器，不要把命令或版本号抛给用户。
    - 都不可用时，只回一句：「这个技能需要先装一下 Python（免费），装完告诉我一声就能继续」，并给出 https://www.python.org/downloads/ ；Windows 提醒安装时勾选 "Add python.exe to PATH"。
    - 不要解释 Python 是什么，不要列 pip、环境变量或排查步骤；用户确认装好后重新检测一次再继续。
-3. 若未配置 `ADFLUX_API_KEY`，引导用户到 [adflux](https://adflux.cn) 的「开放 API / Key 管理」新建 Key 并绑定本租户员工；明文只展示一次。不要要求用户把 Key 贴到对话里，让用户自行写入环境变量。
+3. 若未配置 `ADFLUX_API_KEY`，引导用户到 [adflux](https://adflux.cn) 的「开放 API / Key 管理」新建 Key 并绑定本团队成员；明文只展示一次。不要要求用户把 Key 贴到对话里，让用户自行写入环境变量。
 4. 设置环境变量后需要重开终端，再用检测到的解释器运行 `scripts/check.py` 自检。
 5. 自检通过后，用一次最低规格生成验证链路，再处理正式需求。
 
@@ -64,7 +64,7 @@ user-invocable: true
 | GET | `/video/replica/detail?taskNo=` | 爆款复刻父任务详情（含每条子任务） |
 | GET | `/video/replica/page` | 爆款复刻父任务分页 |
 | GET | `/task/detail?taskNo=` | 任务详情与结果 URL |
-| GET | `/task/page` | 按日期分页查询生成记录（仅本 Key 员工；默认 `source=open-api` + 开放复刻拆镜文本任务） |
+| GET | `/task/page` | 按日期分页查询生成记录（仅本 Key 成员；默认 `source=open-api` + 开放复刻拆镜文本任务） |
 | GET | `/model/simple-list?type=` | 可用模型列表（`image` / `video` / `video_enhance`） |
 | POST | `/material/upload` | 上传本地素材（multipart） |
 | GET | `/material/page` | 分页查询素材，默认只返回开放任务产物 |
@@ -105,7 +105,7 @@ user-invocable: true
 | 本地图片 / 视频 / 音频 | 先 `upload.py --file`，后续一律用返回的 `id`（参数同上） |
 
 - 上传返回的 `url` 只是约 1 小时的预览地址，不要拿去生成；`id` 长期有效。
-- 参考视频 / 参考音频必须来自当前员工名下素材（上传或历史产物），不能用外链；参考图可临时用公网 URL。
+- 参考视频 / 参考音频必须来自当前成员名下素材（上传或历史产物），不能用外链；参考图可临时用公网 URL。
 - 同一素材只传一种：URL 与对应 ID 不要同时传。
 
 ### 生成图片
@@ -125,7 +125,7 @@ user-invocable: true
    - `text`（默认，隐式支持，不会出现在 `capabilities.generateType` 中）：纯文生视频，只传提示词，不要传任何参考素材或首尾帧
    - `reference`：参考图（`--reference <公网URL>` 或 `--reference-image-id <ID>`）、参考视频（`--reference-video <URL>` 或 `--reference-video-id <ID>`）、参考音频（`--reference-audio` / `--reference-audio-id`）至少一个；参考音频单独使用仅 Seedance 2.5 系列（含 flash）支持，2.0 系列仍须搭配至少 1 个参考图或视频，否则后端返回 400
    - `frame`：首帧（`--first-frame-url` 或 `--first-frame-id`）+ 尾帧（`--last-frame-url` 或 `--last-frame-id`）
-   - 本地或站内已有素材（含历史产物）优先用素材 ID：本地先 `upload.py`，站内先 `list_materials.py` 取 `id`，再传 `--reference-*-id` / `--first-frame-id` / `--last-frame-id`；参考视频 / 音频必须是当前员工名下素材，参考图可临时用公网 URL
+   - 本地或站内已有素材（含历史产物）优先用素材 ID：本地先 `upload.py`，站内先 `list_materials.py` 取 `id`，再传 `--reference-*-id` / `--first-frame-id` / `--last-frame-id`；参考视频 / 音频必须是当前成员名下素材，参考图可临时用公网 URL
    - 单段/合计时长不要超过 `capabilities.min/maxReferenceVideoDurationSec`、`maxReferenceVideoTotalSec`、`min/maxReferenceAudioDurationSec`、`maxReferenceAudioTotalSec`
    - 参考素材上限按所选模型取，**2.5 与 2.5 flash 不同**：2.5 为图 30 / 视频 10 / 音频 10，2.5 flash 为图 10 / 视频 5 / 音频 5；统一看 `capabilities.maxReferenceImageCount` / `maxReferenceVideoCount` / `maxReferenceAudioCount`，不要按模型名硬套
    - 视频编辑 / 延长用 `--video-task-type` 显式声明（仅当 `capabilities.videoTaskTypes` 含该值）：
@@ -148,15 +148,15 @@ user-invocable: true
 输入现成视频，输出更高清的视频，内容不变；不需要提示词、时长、比例。
 
 1. `python scripts/list_models.py --type video_enhance` 确认可用参数（分辨率 720p / 1080p / 2k / 4k，版本 LITE，码率 low / medium / high）
-2. 输入视频必须是当前员工名下的视频素材：新文件用 `python scripts/upload.py --file ./input.mp4`；复用已有视频（含历史生成产物）用 `python scripts/list_materials.py --media-type VIDEO` 取 `id`
+2. 输入视频必须是当前成员名下的视频素材：新文件用 `python scripts/upload.py --file ./input.mp4`；复用已有视频（含历史生成产物）用 `python scripts/list_materials.py --media-type VIDEO` 取 `id`
 3. 预估：`python scripts/generate_enhance.py --video-material-id <ID> --resolution 1080p --estimate`
 4. 提交：`python scripts/generate_enhance.py --video-material-id <ID> --resolution 1080p`（如需调码率加 `--bitrate-level high`）
 5. 轮询并落盘：`python scripts/task_detail.py --task-no <taskNo> --watch --download ./adflux_results/<taskNo>`
-   - 产物会转存到平台自有存储并写入员工素材库，`resultUrl` 为自有存储签名地址（约 1 小时有效）；落盘后给本地路径
+   - 产物会转存到平台自有存储并写入成员素材库，`resultUrl` 为自有存储签名地址（约 1 小时有效）；落盘后给本地路径
 
 ### 视频拼接
 
-把 2~5 段当前员工名下的视频按顺序拼成一条，免费，不冻结积分；只接受素材 `id`，不接受公网 URL。
+把 2~5 段当前成员名下的视频按顺序拼成一条，免费，不冻结积分；只接受素材 `id`，不接受公网 URL。
 
 1. 准备片段素材：新文件 `python scripts/upload.py --file ./clip1.mp4`；复用已有视频（含历史产物）用 `python scripts/list_materials.py --media-type VIDEO` 取 `id`
 2. 提交：`python scripts/compose_video.py --segment <ID1>:0:3 --segment <ID2>:0:2`
@@ -164,7 +164,7 @@ user-invocable: true
    - 裁剪结束不能超过素材时长；总时长上限 600 秒，单个素材上限 200MB
    - 素材分辨率不一致时必须加 `--normalize`（统一分辨率 / 帧率 / 音轨后重编码）；同规格素材默认 stream copy，最快
 3. 轮询并落盘：`python scripts/task_detail.py --task-no <taskNo> --watch --download ./adflux_results/<taskNo>`
-   - 产物会写入员工素材库（`source=TASK_OUTPUT`），`list_materials.py` 可查到并继续复用
+   - 产物会写入成员素材库（`source=TASK_OUTPUT`），`list_materials.py` 可查到并继续复用
 
 ### 爆款复刻
 
@@ -196,7 +196,7 @@ user-invocable: true
    - 返回的 `id` 长期有效，可直接作为 `--reference-image-id` / `--reference-video-id` / `--first-frame-id` 等入参复用；`url` 是自有存储签名地址（约 1 小时有效）
 3. 结果地址过期时重新查一次即可，不要缓存 URL。
 
-查询结果只包含当前 Key 绑定员工的记录与素材，跨员工 / 跨租户不可见。
+查询结果只包含当前 Key 绑定成员的记录与素材，跨成员 / 跨团队不可见。
 
 ## 结果呈现
 
@@ -268,9 +268,9 @@ user-invocable: true
 | 等待 | `--watch` 默认最多等 600 秒；超时只表示本次等待结束，任务仍在执行，继续用同一 `taskNo` 查询，不要重新提交 |
 | 结果 URL | 开放 API 产物会异步转存到平台自有存储，`task_detail.py` / `list_tasks.py` / `list_materials.py` 返回的地址都是自有存储签名地址（约 1 小时有效）；**文件本身长期保存在平台**，过期重新查询即可，不要缓存。上传素材的 `url` 同样是 1 小时预览地址，素材 `id` 长期有效 |
 | 并发 | 图片生成与其他业务共享并发额度，拿不到许可会以 `CONCURRENCY_TIMEOUT` 失败并退费；视频拼接与站内共用 2 个许可，排队超时任务会 FAILED（拼接繁忙） |
-| 限流 | 没有 Key 级限流，也不提供开放配额承诺；不要依赖其他通道的限流值。爆款复刻例外：每员工同时运行父任务最多 2 个，超限返回 HTTP 429（脚本退出码 2） |
-| 素材 | 站内已有素材（历史产物 / 已上传）优先用 `list_materials.py` 查 `id` 复用，不要要求重新上传；参考视频 / 音频必须来自当前员工名下素材，参考图可临时传公网 URL；上传返回的 `id` 长期有效，`url` 只是 1 小时预览地址；内网、回环、链路本地地址会被拒绝 |
-| 素材归属 | 素材 ID 按 Key 绑定员工隔离，只能引用该员工名下素材（上传或历史产物） |
+| 限流 | 没有 Key 级限流，也不提供开放配额承诺；不要依赖其他通道的限流值。爆款复刻例外：每成员同时运行父任务最多 2 个，超限返回 HTTP 429（脚本退出码 2） |
+| 素材 | 站内已有素材（历史产物 / 已上传）优先用 `list_materials.py` 查 `id` 复用，不要要求重新上传；参考视频 / 音频必须来自当前成员名下素材，参考图可临时传公网 URL；上传返回的 `id` 长期有效，`url` 只是 1 小时预览地址；内网、回环、链路本地地址会被拒绝 |
+| 素材归属 | 素材 ID 按 Key 绑定成员隔离，只能引用该成员名下素材（上传或历史产物） |
 | 内部字段 | 仅支持本文列出的开放字段；站内素材库 ID 等内部字段传了会 400；`reference*MaterialIds` / `firstFrameMaterialId` / `lastFrameMaterialId` 是上传素材 ID，支持 |
 | 模型 | 不要硬编码模型清单，运行时用 `list_models.py` 获取 |
 
@@ -278,10 +278,10 @@ user-invocable: true
 
 错误码与处置建议见 `references/errors.md`。常见动作：
 
-- HTTP 401：Key 无效 / 停用 / 过期 / 绑定员工不可用 → 让用户在 Key 管理页核对或重建
-- `1040004002`：积分不足 → 提示充值或换绑定员工
+- HTTP 401：Key 无效 / 停用 / 过期 / 绑定成员不可用 → 让用户在 Key 管理页核对或重建
+- `1040004002`：积分不足 → 提示充值或换绑定成员
 - `400`：参数不合法（空提示词、`generateType` 与素材不匹配、内网 URL）→ 修正参数后重试
-- `1040008000`：任务不存在 → 确认 `taskNo` 与 Key 属于同一员工
+- `1040008000`：任务不存在 → 确认 `taskNo` 与 Key 属于同一成员
 - `1040024005` / HTTP 429：爆款复刻繁忙（同时运行父任务 ≥2 或 QPS 超限）→ 稍后重试，不要换 `clientRequestId` 重复提交
 
 ## 安装与更新

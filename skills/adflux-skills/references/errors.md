@@ -8,7 +8,7 @@
 | `1040024001` | Key 无效（未携带 / 空值） | 检查 `ADFLUX_API_KEY` 是否为 `adfk_` 开头且完整 |
 | `1040024002` | Key 已停用 | 在 Key 管理页重新启用，或新建 Key |
 | `1040024003` | Key 已过期 | 新建 Key 并替换环境变量 |
-| `1040024004` | 绑定员工不存在 / 已停用 / 不属于该租户 | 联系租户管理员把 Key 改绑到在职员工 |
+| `1040024004` | 绑定成员不存在 / 已停用 / 不属于该团队 | 联系团队管理员把 Key 改绑到在职成员 |
 
 401 一律先看认证，不要重试；重复调用不会成功。
 
@@ -17,19 +17,19 @@
 | code | 含义 | 处置 |
 |---|---|---|
 | `400` | 参数不合法 | 按 `msg` 修正后重试，常见原因见下 |
-| `1040004002` | 积分不足 | 充值，或把 Key 改绑到有积分的员工 |
+| `1040004002` | 积分不足 | 充值，或把 Key 改绑到有积分的成员 |
 | `1040001000` | 模型不存在 | 用 `list_models.py` 重新获取 `modelCode` |
 | `1040001001` | 模型已禁用 | 换一个可用模型 |
 | `1040001004` | 分辨率不支持 | 按模型 `capabilities.resolution` 选择 |
 | `1040001005` | 画面比例不支持 | 按 `capabilities.ratio` 选择 |
-| `1040008000` | 任务不存在 | 确认 `taskNo`，且任务属于当前 Key 绑定的员工 |
+| `1040008000` | 任务不存在 | 确认 `taskNo`，且任务属于当前 Key 绑定的成员 |
 | `1040006000` ~ `1040006004` | 素材相关失败 | 检查文件格式、大小、素材归属 |
 | `1040015008` | 拼接总时长超过限制（默认 600 秒） | 减少片段或缩短裁剪区间 |
 | `1040015009` | 素材缺少有效时长 | 重新上传可解析时长的视频后重试 |
 | `1040015010` | 素材超过大小上限（默认 200MB） | 压缩或换更小的文件 |
 | `1040015011` | 素材分辨率不一致 | 加 `--normalize`，或改用同规格素材 |
 | `1040009006` | 无法确定源视频时长（爆款复刻） | 重新上传可解析时长的源视频后重试 |
-| `1040014013` | 爆款复刻任务不存在 | 确认父任务 `taskNo`，且任务属于当前 Key 绑定的员工 |
+| `1040014013` | 爆款复刻任务不存在 | 确认父任务 `taskNo`，且任务属于当前 Key 绑定的成员 |
 | `1040024005` | 爆款复刻繁忙（同时运行父任务 ≥2 或 QPS 超限） | **HTTP 429**；稍后重试，复用同一 `clientRequestId`，不要换键重复提交 |
 
 > 拼接并发满（30 秒内未拿到许可）不返回业务错误码：提交返回成功，随后任务置 `FAILED`，`task_detail` 的 `errorCode` 为 `COMPOSE_FAILED`、`errorMessage` 为「拼接繁忙，请稍后重试」。稍后重新提交即可，不扣费。
@@ -46,15 +46,15 @@
 | 视频编辑 / 延长时模型不支持该任务类型 | 用 `list_models.py --type video` 确认 `capabilities.videoTaskTypes` 含 `edit` / `extend`，换支持该类型的模型 |
 | `edit` 的原片不是恰好 1 个 | 只传一个原片；`extend` 的第一个视频即原片，其余是额外参考视频 |
 | `edit` / `extend` 传了首尾帧素材 | 去掉 `--first-frame-*` / `--last-frame-*`，原片改用 `--reference-video-id` / `--reference-video` |
-| 原片用了外链、未上传或属于他人 | 先 `upload.py` 上传，传当前 Key 绑定员工的素材 `id`（或上传返回的 `url`） |
+| 原片用了外链、未上传或属于他人 | 先 `upload.py` 上传，传当前 Key 绑定成员的素材 `id`（或上传返回的 `url`） |
 | `extend` 的新增片段时长不在 4~30s | 调整 `--duration`；`edit` 的 `--duration` 取 `upload.py` 返回的 `duration` 即可（服务端会覆盖） |
 | `frame` 缺首帧或尾帧 | 同时传首帧与尾帧（URL 或素材 ID） |
-| 参考视频/音频用了外部直链 | 改用当前员工名下素材：新文件先 `upload.py` 上传，历史产物用 `list_materials.py` 查 `id`，再传 `id`（推荐）或 `url`（服务端需解析时长计费） |
+| 参考视频/音频用了外部直链 | 改用当前成员名下素材：新文件先 `upload.py` 上传，历史产物用 `list_materials.py` 查 `id`，再传 `id`（推荐）或 `url`（服务端需解析时长计费） |
 | 参考视频/音频时长超限 | 按 `capabilities.min/maxReferenceVideoDurationSec`、`maxReferenceVideoTotalSec`、`min/maxReferenceAudioDurationSec`、`maxReferenceAudioTotalSec` 调整 |
 | 参考素材是内网地址 | 换成公网可访问的 http/https URL |
 | 分辨率/比例的大小写与返回值不一致 | 按 `capabilities.resolution` / `capabilities.ratio` 原样传（如 `480P`、`768P`、`2K`） |
 | 传了站内素材库 ID 等内部字段 | 不支持，改用 `/material/upload` 返回的 `reference*MaterialIds` 或公网 URL |
-| 素材 ID 不存在 / 类型不符 / 跨员工 | 确认 `id` 属于当前 Key 绑定员工（`upload.py` 上传或 `list_materials.py` 历史产物），且媒体类型与字段匹配（图片 / 视频 / 音频） |
+| 素材 ID 不存在 / 类型不符 / 跨成员 | 确认 `id` 属于当前 Key 绑定成员（`upload.py` 上传或 `list_materials.py` 历史产物），且媒体类型与字段匹配（图片 / 视频 / 音频） |
 | 把素材 ID 传进了 `--reference` / `--first-frame-url` 等 URL 参数 | 会报「需要 http/https URL」；本地素材改用 `--reference-image-id` / `--reference-video-id` / `--reference-audio-id` / `--first-frame-id` / `--last-frame-id` |
 | `task/page` 查询的时间跨度超过 31 天 | 缩小 `--start` / `--end` 范围，或按天 / 分批查询 |
 | 拼接片段数不在 2~5 | 调整 `--segment` 数量 |

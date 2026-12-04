@@ -60,7 +60,7 @@ npx skills ls -g
 
 1. 打开 [adflux](https://adflux.cn)。
 2. 登录后进入「开放 API / Key 管理」。
-3. 新建 Key，选择一个本租户员工作为计费对象。
+3. 新建 Key，选择一个本团队成员作为计费对象。
 4. 创建成功后立即复制（明文只展示一次，关闭后无法再次查看）。
 
 创建完成后，把 Key 设置为环境变量：
@@ -153,7 +153,7 @@ python3 skills/adflux-skills/scripts/generate_video.py --model <modelCode> --vid
 ### 视频画质提升
 
 ```bash
-# 输入视频用素材 ID：新文件先 upload.py 上传，历史产物用 list_materials.py 查（也可传 --video-url，必须是当前员工名下素材）
+# 输入视频用素材 ID：新文件先 upload.py 上传，历史产物用 list_materials.py 查（也可传 --video-url，必须是当前成员名下素材）
 python3 skills/adflux-skills/scripts/generate_enhance.py --video-material-id <ID> --resolution 1080p --estimate
 python3 skills/adflux-skills/scripts/generate_enhance.py --video-material-id <ID> --resolution 1080p
 ```
@@ -171,7 +171,7 @@ python3 skills/adflux-skills/scripts/compose_video.py \
 - `--segment 素材ID:裁剪开始:裁剪结束`，按传入顺序拼接，2~5 段；裁剪结束不能超过素材时长
 - 总时长上限 600 秒，单个素材上限 200MB
 - 素材分辨率不一致时必须加 `--normalize`；同规格素材默认 stream copy，最快
-- 免费，不冻结积分；产物写入员工素材库（`source=TASK_OUTPUT`），可用 `list_materials.py` 查回复用
+- 免费，不冻结积分；产物写入成员素材库（`source=TASK_OUTPUT`），可用 `list_materials.py` 查回复用
 
 ### 爆款复刻
 
@@ -199,7 +199,7 @@ python3 skills/adflux-skills/scripts/replica.py --page --status SUCCESS --start 
 - 文本（拆分镜）模型由服务端配置，无需传；`--target-duration` 1~60 秒，开放侧最多 10 段
 - 父任务状态：`SUCCESS` / `PARTIAL_SUCCESS` / `FAILED`；部分成功只结算成功条目
 - 产物转存是异步的，终态瞬间 `videoUrl` 可能为空，过一会儿重新 `--detail` 即可，不要重新提交
-- 每员工同时运行父任务最多 2 个，超限返回 HTTP 429；30 分钟内重复提交同一 `clientRequestId` 返回原父任务
+- 每成员同时运行父任务最多 2 个，超限返回 HTTP 429；30 分钟内重复提交同一 `clientRequestId` 返回原父任务
 
 ### 轮询并下载
 
@@ -215,7 +215,7 @@ python3 skills/adflux-skills/scripts/task_detail.py --task-no <taskNo> --watch -
 python3 skills/adflux-skills/scripts/upload.py --file ./poster.png --tags "海报,产品"
 ```
 
-上传响应里的 `id` 是长期稳定的素材句柄，生成时优先用素材 ID 引用；`url` 只是约 1 小时的预览地址。参考图也可临时传公网 URL；参考视频 / 参考音频必须来自当前员工名下素材（上传或历史产物）。
+上传响应里的 `id` 是长期稳定的素材句柄，生成时优先用素材 ID 引用；`url` 只是约 1 小时的预览地址。参考图也可临时传公网 URL；参考视频 / 参考音频必须来自当前成员名下素材（上传或历史产物）。
 
 站内已有素材（含历史生成产物）无需重新上传：先 `list_materials.py` 查 `id`，生成时直接传 `--reference-*-id` 复用。
 
@@ -278,7 +278,7 @@ Authorization: Bearer <ADFLUX_API_KEY>
 | `GET` | `/video/replica/detail?taskNo=` | 爆款复刻父任务详情（含子任务） |
 | `GET` | `/video/replica/page` | 爆款复刻父任务分页 |
 | `GET` | `/task/detail?taskNo=` | 查询任务详情与结果 |
-| `GET` | `/task/page` | 分页查询生成记录（仅本 Key 员工；默认 `source=open-api` + 开放复刻拆镜文本任务，时间跨度 ≤31 天） |
+| `GET` | `/task/page` | 分页查询生成记录（仅本 Key 成员；默认 `source=open-api` + 开放复刻拆镜文本任务，时间跨度 ≤31 天） |
 | `GET` | `/model/simple-list?type=` | 可用模型列表 |
 | `POST` | `/material/upload` | 上传图片 / 视频 / 音频素材 |
 | `GET` | `/material/page` | 分页查询素材（默认只返回开放任务产物 `source=TASK_OUTPUT`） |
@@ -316,7 +316,7 @@ Authorization: Bearer <ADFLUX_API_KEY>
 - **结果 URL 约 1 小时有效**（自有存储签名，文件本身长期保存）：用 `task_detail.py --download` 落盘，或过期后重新查询
 - **并发共享**：图片生成与其他业务共用并发额度，高峰可能 `CONCURRENCY_TIMEOUT` 后自动退费
 - **字段范围**：仅支持本文档列出的开放字段；上传素材 ID（`reference*MaterialIds` / `firstFrameMaterialId` / `lastFrameMaterialId`）支持，其他内部字段传了会被拒绝或覆盖
-- **素材要求**：参考视频 / 参考音频必须来自当前员工名下素材（`upload.py` 上传或 `list_materials.py` 查到的历史产物）；画质提升的输入视频同样如此（素材 ID 或该素材的 URL）；素材 ID 按 Key 绑定员工隔离；内网、回环地址会被拒绝
+- **素材要求**：参考视频 / 参考音频必须来自当前成员名下素材（`upload.py` 上传或 `list_materials.py` 查到的历史产物）；画质提升的输入视频同样如此（素材 ID 或该素材的 URL）；素材 ID 按 Key 绑定成员隔离；内网、回环地址会被拒绝
 
 ## 🤝 反馈与支持
 

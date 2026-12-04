@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""分页查询开放 API 生成记录（仅本 Key 绑定员工；默认含开放复刻的拆镜文本任务）。"""
+"""分页查询开放 API 生成记录（仅本 Key 绑定成员；默认含开放复刻的拆镜文本任务）。"""
 
 import argparse
 import urllib.parse
