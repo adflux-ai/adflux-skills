@@ -123,24 +123,24 @@ user-invocable: true
 1. `python scripts/list_models.py --type video`
 2. 按 `generateType` 与 `capabilities` 准备素材：
    - `text`（默认，隐式支持，不会出现在 `capabilities.generateType` 中）：纯文生视频，只传提示词，不要传任何参考素材或首尾帧
-   - `reference`：参考图（`--reference <公网URL>` 或 `--reference-image-id <ID>`）、参考视频（`--reference-video <URL>` 或 `--reference-video-id <ID>`）、参考音频（`--reference-audio` / `--reference-audio-id`）至少一个；是否支持图 / 视频 / 音频混合及仅音频参考看 `capabilities.allowMixedReferences`：为 `true`（如 HappyWan）时可任意组合并允许仅音频，未返回或 `false` 时须至少搭配 1 个参考图或参考视频，否则后端返回 400
-   - `frame`：首帧（`--first-frame-url` 或 `--first-frame-id`）和/或尾帧（`--last-frame-url` 或 `--last-frame-id`），至少传 1 张；HappyWan 支持只传首帧、只传尾帧或同时传，Seedance / Wan3 等存量模型要求首尾帧都传
+   - `reference`：参考图（`--reference <公网URL>` 或 `--reference-image-id <ID>`）、参考视频（`--reference-video <URL>` 或 `--reference-video-id <ID>`）、参考音频（`--reference-audio` / `--reference-audio-id`）至少一个；是否支持图 / 视频 / 音频混合及仅音频参考看 `capabilities.allowMixedReferences`：为 `true`（如 HappyWan / Seedance 2.6）时可任意组合并允许仅音频，未返回或 `false` 时须至少搭配 1 个参考图或参考视频，否则后端返回 400
+   - `frame`：首帧（`--first-frame-url` 或 `--first-frame-id`）和/或尾帧（`--last-frame-url` 或 `--last-frame-id`），至少传 1 张；Seedance 2.5 / 2.6 首帧必传、尾帧可选（仅传首帧即首帧生视频，仅传尾帧会被拒）；HappyWan 支持只传首帧、只传尾帧或同时传；其余存量模型（Seedance 2.0 / Wan3 等）要求首尾帧都传
    - 本地或站内已有素材（含历史产物）优先用素材 ID：本地先 `upload.py`，站内先 `list_materials.py` 取 `id`，再传 `--reference-*-id` / `--first-frame-id` / `--last-frame-id`；参考视频 / 音频必须是当前成员名下素材，参考图可临时用公网 URL
-   - 单段/合计时长不要超过 `capabilities.min/maxReferenceVideoDurationSec`、`maxReferenceVideoTotalSec`、`min/maxReferenceAudioDurationSec`、`maxReferenceAudioTotalSec`；输出时长看 `capabilities.minDurationSec/maxDurationSec`（如 HappyWan 2~45s）：HappyWan 支持 `--duration -1` 智能时长（按模型最大时长预扣），未明确要求时不要默认传 `-1`
-   - 参考素材上限按所选模型取，**2.5 与 2.5 flash 不同**：2.5 为图 30 / 视频 10 / 音频 10，2.5 flash 为图 10 / 视频 5 / 音频 5；HappyWan 为图 50 / 视频 10 / 音频 10；统一看 `capabilities.maxReferenceImageCount` / `maxReferenceVideoCount` / `maxReferenceAudioCount`，合计上限看 `capabilities.maxTotalCount`（HappyWan 70，未下发不限制），不要按模型名硬套
+   - 单段/合计时长不要超过 `capabilities.min/maxReferenceVideoDurationSec`、`maxReferenceVideoTotalSec`、`min/maxReferenceAudioDurationSec`、`maxReferenceAudioTotalSec`；输出时长看 `capabilities.minDurationSec/maxDurationSec`（如 Seedance 2.6 4~30s、HappyWan 2~45s）：Seedance 2.6 与 HappyWan 支持 `--duration -1` 智能时长（按模型最大时长预扣），未明确要求时不要默认传 `-1`
+   - 参考素材上限按所选模型取，**2.6 与 2.5 同规格、2.5 flash 不同**：2.6 与 2.5 为图 30 / 视频 10 / 音频 10（2.6 合计上限 50，单段与累计时长上限 30s），2.5 flash 为图 10 / 视频 5 / 音频 5；HappyWan 为图 50 / 视频 10 / 音频 10；统一看 `capabilities.maxReferenceImageCount` / `maxReferenceVideoCount` / `maxReferenceAudioCount`，合计上限看 `capabilities.maxTotalCount`（HappyWan 70、Seedance 2.6 50，未下发不限制），不要按模型名硬套
    - 视频编辑 / 延长用 `--video-task-type` 显式声明（仅当 `capabilities.videoTaskTypes` 含该值）：
-     - `edit`（视频编辑）：必须恰好 1 个原片，通过 `--reference-video-id <ID>`（或 `--reference-video <URL>`）传入，长度以模型能力为准（Seedance 4~30s，HappyWan 2~45s）；`--duration` 取 `upload.py` 返回的 `duration`（服务端仍会用原片元数据覆盖）；不能传首尾帧；可同时传参考图（`--reference`），提示词引用按模型能力（Seedance `@图片N`，HappyWan `@图N`）；输出时长可能短于原片，以任务详情 `durationSeconds` 为准
-     - `extend`（视频延长）：至少 1 个视频，第一个为原片，其余为额外参考视频；`--duration` 传本次**新增片段**秒数（Seedance 4~30s，HappyWan 2~45s，上限看模型能力），产物只含续接片段，不含原片；原片必须放第一位，参考视频只用一种来源（全部 `--reference-video` 或全部 `--reference-video-id`，混用会改变顺序）；Seedance 可叠加参考图 / 参考音频，HappyWan 延长仅允许参考视频（不能带参考图 / 音频 / 首尾帧）
-     - 两者固定 `generateType=reference`；`--resolution` 仍必填，取值以 `capabilities.resolution` 为准（如 480p / 720p / 1080p），分辨率按传入档位生效；编辑 / 延长不支持设置比例，输出比例由服务端按原片覆盖
+     - `edit`（视频编辑）：必须恰好 1 个原片，通过 `--reference-video-id <ID>`（或 `--reference-video <URL>`）传入，长度以模型能力为准（Seedance 2.5 / 2.6 为 4~30s，HappyWan 2~45s）；`--duration` 取 `upload.py` 返回的 `duration`（服务端仍会用原片元数据覆盖）；不能传首尾帧；可同时传参考图（`--reference`），提示词引用按模型能力（Seedance `@图片N`，HappyWan `@图N`）；输出时长可能短于原片，以任务详情 `durationSeconds` 为准
+     - `extend`（视频延长）：至少 1 个视频，第一个为原片，其余为额外参考视频；`--duration` 传本次**新增片段**秒数（Seedance 2.5 / 2.6 为 4~30s，HappyWan 2~45s，上限看模型能力），产物只含续接片段，不含原片；原片必须放第一位，参考视频只用一种来源（全部 `--reference-video` 或全部 `--reference-video-id`，混用会改变顺序）；Seedance 2.5 / 2.6 可叠加参考图 / 参考音频，HappyWan 延长仅允许参考视频（不能带参考图 / 音频 / 首尾帧）
+     - 两者固定 `generateType=reference`；`--resolution` 仍必填，取值以 `capabilities.resolution` 为准（如 480p / 720p / 1080p / 4k），分辨率按传入档位生效；编辑 / 延长不支持设置比例，输出比例由服务端按原片覆盖
    - 提示词素材引用按 `capabilities.promptRefPrefix` / `promptRefLabels` 生成：HappyWan 为 `@图N` / `@视频N` / `@音频N`，Seedance 为 `@图片N` / `@视频N` / `@音频N`；引用编号不能超过对应参考素材数量，提交 HappyWan 时 `@图片N` 会自动归一为 `@图N`
 3. 提交：`python scripts/generate_video.py --model <modelCode> --prompt "..." --resolution 720p --duration 5`
    - 不传 `--generate-type` 即纯文生视频（`text`）；带素材时显式指定：
      - `--generate-type reference --reference https://example.com/a.jpg`
-     - `--generate-type frame --first-frame-url https://example.com/a.jpg --last-frame-url https://example.com/b.jpg`（HappyWan 可只传其中一张）
+     - `--generate-type frame --first-frame-url https://example.com/a.jpg --last-frame-url https://example.com/b.jpg`（Seedance 2.5 / 2.6 仅需首帧，尾帧可选；HappyWan 可只传其中一张）
    - 编辑原片：`--video-task-type edit --resolution 720p --reference-video-id <原片ID> --reference https://example.com/product.jpg --duration <原片时长> --prompt "把 @图片1 中的商品替换到 @视频1 对应位置，保持镜头、节奏、时长和其他画面不变"`
    - 延长原片：`--video-task-type extend --resolution 720p --reference-video-id <原片ID> --duration 6 --prompt "向后延长 @视频1，镜头继续推进，补充第二个卖点"`
    - HappyWan 多模态参考示例：`--model <HappyWan 模型编码> --generate-type reference --resolution 720p --duration 10 --reference-image-id <图ID> --reference-video-id <视频ID> --reference-audio-id <音频ID> --prompt "保持 @图1 中的人物外观，参考 @视频1 的运镜节奏，结合 @音频1 生成一段短片"`
-   - 普通生成的 `--resolution` 以 `capabilities.resolution` 为准（大小写敏感，HappyWan 本期为 480p / 720p / 1080p，无 4k）；编辑 / 延长同样按 `capabilities.resolution` 传；`--duration` 合法值以 `capabilities.minDurationSec` / `maxDurationSec` 为准（`-1` 表示智能时长，仅部分模型支持）
+   - 普通生成的 `--resolution` 以 `capabilities.resolution` 为准（大小写敏感：Seedance 2.6 为 720p / 1080p / 4k、无 480p，HappyWan 为 480p / 720p / 1080p、无 4k）；编辑 / 延长同样按 `capabilities.resolution` 传；`--duration` 合法值以 `capabilities.minDurationSec` / `maxDurationSec` 为准（`-1` 表示智能时长，仅部分模型支持）
 4. 轮询并落盘：`python scripts/task_detail.py --task-no <taskNo> --watch --download ./adflux_results/<taskNo>`
    - `--watch` 默认最多等 600 秒；视频可能更久，可加 `--max-wait 1800`，超时后继续用同一 `taskNo` 查询，不要重新提交
 5. 视频由平台定时任务结算，轮询到 `SUCCESS` 即完成，结果同样落盘后给本地路径

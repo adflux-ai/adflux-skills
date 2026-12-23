@@ -42,16 +42,16 @@
 |---|---|
 | `prompt` 为空或只有空白 | 提供非空提示词 |
 | `text` 模式又传了参考素材 / 首尾帧 | 纯文生视频不要传素材；要带素材时显式加 `--generate-type reference` / `--generate-type frame` |
-| `reference` 没传任何参考素材 | 至少一个 `--reference <公网URL>`、`--reference-image-id`、`--reference-video` / `--reference-video-id` 或 `--reference-audio` / `--reference-audio-id`；纯音频或图/视频/音频混合参考仅当模型 `capabilities.allowMixedReferences=true`（如 HappyWan）时支持，其余模型至少需 1 张参考图或 1 段参考视频 |
+| `reference` 没传任何参考素材 | 至少一个 `--reference <公网URL>`、`--reference-image-id`、`--reference-video` / `--reference-video-id` 或 `--reference-audio` / `--reference-audio-id`；纯音频或图/视频/音频混合参考仅当模型 `capabilities.allowMixedReferences=true`（如 HappyWan / Seedance 2.6）时支持，其余模型至少需 1 张参考图或 1 段参考视频 |
 | 视频编辑 / 延长时模型不支持该任务类型 | 用 `list_models.py --type video` 确认 `capabilities.videoTaskTypes` 含 `edit` / `extend`，换支持该类型的模型 |
 | `edit` 的原片不是恰好 1 个 | 只传一个原片；`extend` 的第一个视频即原片，其余是额外参考视频 |
 | `edit` / `extend` 传了首尾帧素材 | 去掉 `--first-frame-*` / `--last-frame-*`，原片改用 `--reference-video-id` / `--reference-video` |
 | 原片用了外链、未上传或属于他人 | 先 `upload.py` 上传，传当前 Key 绑定成员的素材 `id`（或上传返回的 `url`） |
-| 原片或延长片段时长越界 | 按模型能力调整：Seedance 编辑原片 4~30s、延长片段 4~30s；HappyWan 编辑原片与延长片段均为 2~45s；`edit` 的 `--duration` 取 `upload.py` 返回的 `duration` 即可（服务端会覆盖） |
+| 原片或延长片段时长越界 | 按模型能力调整：Seedance 2.5 / 2.6 编辑原片 4~30s、延长原片与额外参考视频 2~30s、延长片段 4~30s；HappyWan 编辑原片与延长片段均为 2~45s；`edit` 的 `--duration` 取 `upload.py` 返回的 `duration` 即可（服务端会覆盖） |
 | HappyWan `extend` 带了参考图 / 参考音频 / 首尾帧 | HappyWan 延长仅允许参考视频，去掉 `--reference` / `--reference-*-id`（图片）/ `--reference-audio-*` / 首尾帧参数 |
-| `frame` 缺首帧或尾帧 | 至少传首帧或尾帧（URL 或素材 ID）；HappyWan 支持单边，Seedance / Wan3 等存量模型要求首尾帧都传 |
+| `frame` 缺首帧或尾帧 | 至少传首帧或尾帧（URL 或素材 ID）；Seedance 2.5 / 2.6 首帧必传、尾帧可选（仅传尾帧会被拒）；HappyWan 支持单边；其余存量模型（Seedance 2.0 / Wan3 等）要求首尾帧都传 |
 | 提示词素材引用编号越界 | `@图N` / `@图片N` / `@视频N` / `@音频N` 的编号不能超过对应参考素材数量（如仅 1 张参考图不能写 `@图2`）；HappyWan 引用写法为 `@图N`，`@图片N` 会自动归一 |
-| 传了 4k 分辨率 | 按 `capabilities.resolution` 选择；HappyWan 本期仅支持 480p / 720p / 1080p |
+| 传了模型不支持的分辨率（如 4k / 480p） | 按 `capabilities.resolution` 选择；Seedance 2.6 支持 720p / 1080p / 4k 且无 480p；HappyWan 本期仅支持 480p / 720p / 1080p、无 4k |
 | 参考视频/音频用了外部直链 | 改用当前成员名下素材：新文件先 `upload.py` 上传，历史产物用 `list_materials.py` 查 `id`，再传 `id`（推荐）或 `url`（服务端需解析时长计费） |
 | 参考视频/音频时长超限 | 按 `capabilities.min/maxReferenceVideoDurationSec`、`maxReferenceVideoTotalSec`、`min/maxReferenceAudioDurationSec`、`maxReferenceAudioTotalSec` 调整 |
 | 参考素材是内网地址 | 换成公网可访问的 http/https URL |
