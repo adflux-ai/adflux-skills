@@ -144,11 +144,13 @@ python3 skills/adflux-skills/scripts/generate_video.py --model <modelCode> --vid
   --reference https://example.com/product.jpg \
   --prompt "把 @图片1 中的商品替换到 @视频1 对应位置，保持镜头、节奏、时长和其他画面不变"
 
-# 延长：--duration 是本次新增片段秒数（4~30s），产物只含续接片段
+# 延长：--duration 是本次新增片段秒数（Seedance 4~30s / HappyWan 2~45s），产物只含续接片段
 python3 skills/adflux-skills/scripts/generate_video.py --model <modelCode> --video-task-type extend \
   --resolution 720p --duration 4 --reference-video-id <原片ID> \
   --prompt "向后延长 @视频1，镜头继续推进，补充第二个卖点"
 ```
+
+视频参数以 `list_models.py --type video` 返回的 `capabilities` 为准：HappyWan 支持 2~45s、480p/720p/1080p、图/视频/音频混合参考（合计最多 70 份）与提示词引用 `@图N` / `@视频N` / `@音频N`，编辑原片 2~45s，延长仅允许参考视频；Seedance 等存量模型保持各自原有规则。
 
 ### 视频画质提升
 

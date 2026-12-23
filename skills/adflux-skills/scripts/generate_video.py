@@ -91,8 +91,8 @@ def validate_args(parser, args):
             parser.error("尾帧只能传 --last-frame-url 或 --last-frame-id 之一")
         if not (
                 (args.first_frame_url or args.first_frame_id)
-                and (args.last_frame_url or args.last_frame_id)):
-            parser.error("generateType=frame 时需要同时提供首帧与尾帧（URL 或素材 ID）")
+                or (args.last_frame_url or args.last_frame_id)):
+            parser.error("generateType=frame 时至少提供首帧或尾帧（URL 或素材 ID）；部分模型要求首尾帧都传")
 
 
 def main():
@@ -102,7 +102,8 @@ def main():
     parser.add_argument("--resolution", required=True,
                         help="分辨率：取值以 capabilities.resolution 为准（大小写敏感）；编辑 / 延长同样按该档位传入，输出比例由服务端按原片覆盖")
     parser.add_argument("--duration", required=True, type=int,
-                        help="时长（秒）：普通生成 / 编辑传原片时长，延长传本次新增片段秒数")
+                        help="时长（秒）：普通生成传输出时长，-1 为智能时长（部分模型支持，按模型最大时长预扣）；"
+                             "编辑传原片时长（服务端会按原片元数据覆盖）；延长传本次新增片段秒数（区间以 capabilities 为准）")
     parser.add_argument("--aspect-ratio", help="画面比例，默认 9:16，取值见 capabilities.ratio；编辑 / 延长由服务端覆盖")
     parser.add_argument("--generate-type", choices=GENERATE_TYPES, default=None,
                         help="生成方式：text（纯文生视频）/ reference / frame；省略时普通生成按 text，编辑 / 延长按 reference")
@@ -119,9 +120,9 @@ def main():
                         help="参考音频 URL（必须是当前成员名下素材地址，可先 upload.py 上传），可重复")
     parser.add_argument("--reference-audio-id", action="append", type=int, metavar="ID",
                         help="参考音频素材 ID（upload.py 或 list_materials.py 返回的 id），可重复")
-    parser.add_argument("--first-frame-url", help="首帧图片 URL")
+    parser.add_argument("--first-frame-url", help="首帧图片 URL（frame 模式与尾帧至少传一个）")
     parser.add_argument("--first-frame-id", type=int, metavar="ID", help="首帧图片素材 ID（与 --first-frame-url 二选一）")
-    parser.add_argument("--last-frame-url", help="尾帧图片 URL（generateType=frame 必填）")
+    parser.add_argument("--last-frame-url", help="尾帧图片 URL（frame 模式与首帧至少传一个；部分模型要求首尾帧都传）")
     parser.add_argument("--last-frame-id", type=int, metavar="ID", help="尾帧图片素材 ID（与 --last-frame-url 二选一）")
     parser.add_argument("--no-audio", action="store_true", help="不生成音频（默认生成）")
     parser.add_argument("--estimate", action="store_true", help="只做积分预估，不提交任务")
